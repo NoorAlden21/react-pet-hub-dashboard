@@ -1,52 +1,81 @@
-import React, { useState } from 'react';
-import { FiUser, FiLock } from 'react-icons/fi';
+// src/pages/Login.jsx
+import React, { useState } from "react";
+import { FiUser, FiLock } from "react-icons/fi";
+import { useNavigate } from "react-router-dom";
 
-const LoginPage = () => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState({});
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
 
-  const validateEmail = (email) => {
-    const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return re.test(String(email).toLowerCase());
-  };
+// ✅ Schema الفاليديشن
+const loginSchema = z.object({
+  email: z
+    .string()
+    .min(1, "Email address is required.")
+    .email("Please enter a valid email address."),
+  password: z.string().min(1, "Password is required."),
+  remember: z.boolean().optional(),
+});
 
-  const handleLogin = (e) => {
-    e.preventDefault();
-    const newErrors = {};
+const Login = () => {
+  const navigate = useNavigate();
+  const [formError, setFormError] = useState(""); // خطأ عام من السيرفر مثلاً
 
-    if (!email) {
-      newErrors.email = 'Email address is required.';
-    } else if (!validateEmail(email)) {
-      newErrors.email = 'Please enter a valid email address.';
-    }
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: "",
+      password: "",
+      remember: false,
+    },
+  });
 
-    if (!password) {
-      newErrors.password = 'Password is required.';
-    }
-    
-    setErrors(newErrors);
+  const onSubmit = async (data) => {
+    setFormError("");
 
-    if (Object.keys(newErrors).length === 0) {
-      console.log('Validation successful! Logging in with:', { email, password });
-      alert('Login functionality to be implemented!');
+    // لو عندك API حقيقي، حطي النداء هون
+    console.log("Submitting login data:", data);
+
+    // مبدئياً نعتبره ناجح ونروح عالداشبورد
+    // لاحقاً تستبدلي هالكود بنداء Laravel + تخزين توكن
+    try {
+      // await axios.post("/api/login", data);
+      navigate("/dashboard");
+    } catch (err) {
+      // مثال لخطأ من السيرفر
+      setFormError("Invalid credentials. Please try again.");
     }
   };
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-gray-100 p-4">
-      
       <div className="w-full max-w-lg bg-white rounded-2xl shadow-xl p-10 md:p-12">
-        
+        {/* Header */}
         <div className="text-center mb-10">
-          <h2 className="text-3xl font-bold text-gray-800">Welcome Back! <span className="text-4xl">🐾</span></h2>
+          <h2 className="text-3xl font-bold text-gray-800">
+            Welcome Back! <span className="text-4xl">🐾</span>
+          </h2>
           <p className="text-gray-500 mt-2">Admin Sign In</p>
         </div>
 
-        <form onSubmit={handleLogin} noValidate>
-          {/* حقل البريد الإلكتروني */}
+        {/* خطأ عام (من السيرفر مثلاً) */}
+        {formError && (
+          <div className="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+            {formError}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit(onSubmit)} noValidate>
+          {/* Email */}
           <div className="mb-6">
-            <label className="block text-md font-medium text-gray-700 mb-2" htmlFor="email">
+            <label
+              className="block text-md font-medium text-gray-700 mb-2"
+              htmlFor="email"
+            >
               Email Address
             </label>
             <div className="relative">
@@ -54,22 +83,28 @@ const LoginPage = () => {
               <input
                 type="email"
                 id="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                {...register("email")}
                 className={`w-full border rounded-lg py-4 px-12 text-md bg-gray-50 focus:outline-none focus:ring-2 transition ${
-                  errors.email 
-                    ? 'border-red-500 focus:ring-red-500' 
-                    : 'border-gray-300 focus:ring-cyan-500'
+                  errors.email
+                    ? "border-red-500 focus:ring-red-500"
+                    : "border-gray-300 focus:ring-cyan-500"
                 }`}
                 placeholder="you@example.com"
               />
             </div>
-            {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
+            {errors.email && (
+              <p className="text-red-500 text-xs mt-1">
+                {errors.email.message}
+              </p>
+            )}
           </div>
 
-          {/* حقل كلمة المرور */}
+          {/* Password */}
           <div className="mb-6">
-            <label className="block text-md font-medium text-gray-700 mb-2" htmlFor="password">
+            <label
+              className="block text-md font-medium text-gray-700 mb-2"
+              htmlFor="password"
+            >
               Password
             </label>
             <div className="relative">
@@ -77,48 +112,68 @@ const LoginPage = () => {
               <input
                 type="password"
                 id="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                {...register("password")}
                 className={`w-full border rounded-lg py-4 px-12 text-md bg-gray-50 focus:outline-none focus:ring-2 transition ${
-                  errors.password 
-                    ? 'border-red-500 focus:ring-red-500' 
-                    : 'border-gray-300 focus:ring-cyan-500'
+                  errors.password
+                    ? "border-red-500 focus:ring-red-500"
+                    : "border-gray-300 focus:ring-cyan-500"
                 }`}
                 placeholder="••••••••"
               />
             </div>
-            {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password}</p>}
+            {errors.password && (
+              <p className="text-red-500 text-xs mt-1">
+                {errors.password.message}
+              </p>
+            )}
           </div>
+
+          {/* Remember + Forgot */}
           <div className="flex items-center justify-between mb-8">
             <div className="flex items-center">
-              <input type="checkbox" id="remember" className="h-4 w-4 text-cyan-600 focus:ring-cyan-500 border-gray-300 rounded" />
-              <label htmlFor="remember" className="ml-2 block text-md text-gray-700">
+              <input
+                type="checkbox"
+                id="remember"
+                {...register("remember")}
+                className="h-4 w-4 text-cyan-600 focus:ring-cyan-500 border-gray-300 rounded"
+              />
+              <label
+                htmlFor="remember"
+                className="ml-2 block text-md text-gray-700"
+              >
                 Remember me
               </label>
             </div>
-            <a href="#" className="text-md font-semibold text-cyan-600 hover:underline">
+            <button
+              type="button"
+              className="text-md font-semibold text-cyan-600 hover:underline"
+            >
               Forgot Password?
-            </a>
+            </button>
           </div>
 
-          {/* زر تسجيل الدخول */}
+          {/* Submit button */}
           <button
             type="submit"
-            className="w-full bg-cyan-600 text-white font-bold py-4 text-lg rounded-lg hover:bg-cyan-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-cyan-500 transition-colors duration-300"
+            disabled={isSubmitting}
+            className="w-full bg-cyan-600 text-white font-bold py-4 text-lg rounded-lg hover:bg-cyan-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-cyan-500 transition-colors duration-300 disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            Sign In
+            {isSubmitting ? "Signing in..." : "Sign In"}
           </button>
         </form>
       </div>
 
       <div className="text-center text-gray-500 mt-8">
-        Don't have an account? 
-        <a href="#" className="font-semibold text-cyan-600 hover:underline ml-1">
+        Don&apos;t have an account?
+        <button
+          type="button"
+          className="font-semibold text-cyan-600 hover:underline ml-1"
+        >
           Contact Support
-        </a>
+        </button>
       </div>
     </div>
   );
 };
 
-export default LoginPage;
+export default Login;

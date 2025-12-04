@@ -1,11 +1,9 @@
-// المسار: src/pages/dashboard/pet-management/PetListPage.jsx
-
 import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 
-import PetFilters from "../../../components/pets/PetFilters";
-import PetTable from "../../../components/pets/PetTable";
+import PetFilters from "../../../features/pet/components/PetFilters";
+import PetTable from "../../../features/pet/components/PetTable";
 
 import { Button } from "../../../components/ui/button";
 import {
@@ -17,26 +15,135 @@ import {
 
 import ConfirmDeleteDialog from "../../../components/ui/confirm-delete-dialog";
 
-// RTK Query hooks
 import {
   useGetPetsQuery,
   useDeletePetMutation,
 } from "../../../features/pet/petApiSlice";
 import { useGetPetTypesQuery } from "../../../features/petType/petTypeApiSlice";
 
+// ---------- ثوابت + دوال مساعدة خارج الكومبوننت ----------
+
+const PAGE_SIZE = 8;
+
+const INITIAL_FILTERS = {
+  search: "",
+  type: "",
+  breed: "",
+  status: "",
+  gender: "",
+};
+
+const mapPetsResponse = (petsResponse) => {
+  if (!petsResponse) return [];
+
+  const raw = petsResponse.data ?? petsResponse;
+
+  return raw.map((pet) => ({
+    pet_id: pet.id,
+    name: pet.name,
+    gender: pet.gender,
+    date_of_birth: pet.date_of_birth,
+    description: pet.description,
+    is_adoptable: pet.is_adoptable,
+    // مؤقتاً: نخلي is_adopted عكس is_adoptable
+    is_adopted: !pet.is_adoptable,
+    breed:
+      pet.pet_breed && pet.pet_type
+        ? {
+            breed_id: pet.pet_breed.id,
+            name: pet.pet_breed.name,
+            type: {
+              type_id: pet.pet_type.id,
+              name: pet.pet_type.name,
+            },
+          }
+        : pet.pet_breed
+        ? {
+            breed_id: pet.pet_breed.id,
+            name: pet.pet_breed.name,
+          }
+        : undefined,
+    owner: null,
+  }));
+};
+
+const mapPetTypesResponse = (petTypesResponse) => {
+  if (!petTypesResponse) return { petTypes: [], breeds: [] };
+
+  const raw = petTypesResponse.data ?? petTypesResponse;
+
+  const petTypes = raw.map((t) => ({
+    type_id: t.id,
+    name: t.name,
+  }));
+
+  const breeds = raw.flatMap((t) =>
+    (t.breeds || []).map((b) => ({
+      breed_id: b.id,
+      name: b.name,
+      type_id: t.id,
+    }))
+  );
+
+  return { petTypes, breeds };
+};
+
+const filterPets = (pets, filters) => {
+  const { search, type, breed, status, gender } = filters;
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const hasSearch = Boolean(normalizedSearch);
+  const typeId = type ? Number(type) : null;
+  const breedId = breed ? Number(breed) : null;
+  const normalizedGender = gender?.toLowerCase();
+
+  return pets.filter((pet) => {
+    const matchesSearch =
+      !hasSearch ||
+      pet.name.toLowerCase().includes(normalizedSearch) ||
+      pet.breed?.name.toLowerCase().includes(normalizedSearch) ||
+      pet.owner?.full_name?.toLowerCase().includes(normalizedSearch);
+
+    const matchesType =
+      !typeId || pet.breed?.type?.type_id === typeId;
+
+    const matchesBreed =
+      !breedId || pet.breed?.breed_id === breedId;
+
+    const matchesStatus =
+      !status ||
+      (status === "available" && pet.is_adoptable) ||
+      (status === "not-available" && !pet.is_adoptable);
+
+    const matchesGender =
+      !normalizedGender ||
+      pet.gender?.toLowerCase() === normalizedGender;
+
+    return (
+      matchesSearch &&
+      matchesType &&
+      matchesBreed &&
+      matchesStatus &&
+      matchesGender
+    );
+  });
+};
+
+const paginate = (items, page, pageSize) => {
+  const start = (page - 1) * pageSize;
+  const end = start + pageSize;
+  return items.slice(start, end);
+};
+
+// ---------- الكومبوننت الرئيسي ----------
+
 export default function PetListPage() {
   const navigate = useNavigate();
 
-  // ---------- Filters ----------
-  const [filters, setFilters] = useState({
-    search: "",
-    type: "",
-    breed: "",
-    status: "",
-    gender: "",
-  });
+  // Filters
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
 
-  // ---------- RTK Query ----------
+  // RTK Query
   const {
     data: petsResponse,
     isLoading: isPetsLoading,
@@ -45,114 +152,37 @@ export default function PetListPage() {
 
   const { data: petTypesResponse } = useGetPetTypesQuery();
 
-  const [deletePet, { isLoading: isDeletingPet }] = useDeletePetMutation();
+  const [deletePet, { isLoading: isDeletingPet }] =
+    useDeletePetMutation();
 
-  // pets من API → مابينغ لشكل الواجهة
-  const pets = useMemo(() => {
-    if (!petsResponse) return [];
+  // Normalize pets data
+  const pets = useMemo(
+    () => mapPetsResponse(petsResponse),
+    [petsResponse]
+  );
 
-    const raw = petsResponse.data ?? petsResponse;
+  // Pet types + breeds
+  const { petTypes, breeds } = useMemo(
+    () => mapPetTypesResponse(petTypesResponse),
+    [petTypesResponse]
+  );
 
-    return raw.map((pet) => ({
-      pet_id: pet.id,
-      name: pet.name,
-      gender: pet.gender,
-      date_of_birth: pet.date_of_birth,
-      description: pet.description,
-      is_adoptable: pet.is_adoptable,
-      // مؤقتاً: نخلي is_adopted عكس is_adoptable
-      is_adopted: !pet.is_adoptable,
-
-      // breed + type مثل الـ mock القديم
-      breed:
-        pet.pet_breed && pet.pet_type
-          ? {
-              breed_id: pet.pet_breed.id,
-              name: pet.pet_breed.name,
-              type: {
-                type_id: pet.pet_type.id,
-                name: pet.pet_type.name,
-              },
-            }
-          : pet.pet_breed
-          ? {
-              breed_id: pet.pet_breed.id,
-              name: pet.pet_breed.name,
-            }
-          : undefined,
-
-      // لسا ما في owner بالـ API
-      owner: null,
-    }));
-  }, [petsResponse]);
-
-  // pet types + breeds داينمك من نفس ريسبونس pet-types
-  const { petTypes, breeds } = useMemo(() => {
-    if (!petTypesResponse) return { petTypes: [], breeds: [] };
-
-    const raw = petTypesResponse.data ?? petTypesResponse;
-
-    const mappedTypes = raw.map((t) => ({
-      type_id: t.id,
-      name: t.name,
-    }));
-
-    const allBreeds = raw.flatMap((t) =>
-      (t.breeds || []).map((b) => ({
-        breed_id: b.id,
-        name: b.name,
-        type_id: t.id,
-      }))
-    );
-
-    return { petTypes: mappedTypes, breeds: allBreeds };
-  }, [petTypesResponse]);
-
-  // ---------- Quick Stats ----------
+  // Quick stats
   const totalPets = pets.length;
-  const availablePets = pets.filter((pet) => pet.is_adoptable).length;
-  const adoptedPets = pets.filter((pet) => !pet.is_adoptable).length;
+  const availablePets = pets.filter(
+    (pet) => pet.is_adoptable
+  ).length;
+  const adoptedPets = pets.filter(
+    (pet) => !pet.is_adoptable
+  ).length;
 
-  // ---------- Pagination ----------
+  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
-  const PAGE_SIZE = 8;
 
-  const filteredPets = useMemo(() => {
-    return pets.filter((pet) => {
-      const search = filters.search.toLowerCase();
-
-      const matchesSearch =
-        !filters.search ||
-        pet.name.toLowerCase().includes(search) ||
-        pet.breed?.name.toLowerCase().includes(search) ||
-        pet.owner?.full_name?.toLowerCase().includes(search);
-
-      const matchesType =
-        !filters.type ||
-        pet.breed?.type?.type_id === parseInt(filters.type);
-
-      const matchesBreed =
-        !filters.breed ||
-        pet.breed?.breed_id === parseInt(filters.breed);
-
-      const matchesStatus =
-        !filters.status ||
-        (filters.status === "available" && pet.is_adoptable) ||
-        (filters.status === "not-available" && !pet.is_adoptable);
-
-      const matchesGender =
-        !filters.gender ||
-        pet.gender?.toLowerCase() === filters.gender.toLowerCase();
-
-      return (
-        matchesSearch &&
-        matchesType &&
-        matchesBreed &&
-        matchesStatus &&
-        matchesGender
-      );
-    });
-  }, [filters, pets]);
+  const filteredPets = useMemo(
+    () => filterPets(pets, filters),
+    [pets, filters]
+  );
 
   const totalPages =
     filteredPets.length === 0
@@ -160,15 +190,17 @@ export default function PetListPage() {
       : Math.ceil(filteredPets.length / PAGE_SIZE);
 
   const paginatedPets = useMemo(() => {
-    const page = Math.min(Math.max(currentPage, 1), totalPages);
-    const start = (page - 1) * PAGE_SIZE;
-    const end = start + PAGE_SIZE;
-    return filteredPets.slice(start, end);
+    const safePage = Math.min(
+      Math.max(currentPage, 1),
+      totalPages
+    );
+    return paginate(filteredPets, safePage, PAGE_SIZE);
   }, [filteredPets, currentPage, totalPages]);
 
-  // ---------- Delete Dialog State ----------
+  // Delete dialog
   const [petToDelete, setPetToDelete] = useState(null);
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] =
+    useState(false);
 
   const openDeleteDialog = (pet) => {
     setPetToDelete(pet);
@@ -189,7 +221,8 @@ export default function PetListPage() {
     } catch (error) {
       console.error("Failed to delete pet:", error);
       alert(
-        error?.data?.message || "Failed to delete pet. Please try again."
+        error?.data?.message ||
+          "Failed to delete pet. Please try again."
       );
     } finally {
       setIsDeleteDialogOpen(false);
@@ -197,10 +230,10 @@ export default function PetListPage() {
     }
   };
 
-  // ---------- Other Handlers ----------
+  // Handlers
   const handleViewPet = (pet) => {
     console.log("View pet:", pet);
-    // navigate(`/dashboard/pet-management/${pet.pet_id}`)
+     navigate(`/dashboard/pet-management/${pet.pet_id}`)
   };
 
   const handleEditPet = (pet) => {
@@ -212,13 +245,7 @@ export default function PetListPage() {
   };
 
   const resetFilters = () => {
-    setFilters({
-      search: "",
-      type: "",
-      breed: "",
-      status: "",
-      gender: "",
-    });
+    setFilters(INITIAL_FILTERS);
     setCurrentPage(1);
   };
 
@@ -236,11 +263,17 @@ export default function PetListPage() {
     setCurrentPage(clamped);
   };
 
-  // ---------- حالات التحميل / الخطأ ----------
+  // Loading / Error states
   if (isPetsLoading) {
     return (
       <div className="p-6">
-        <p className="text-gray-500">Loading pets...</p>
+        <Card>
+          <CardContent className="py-6">
+            <p className="text-sm text-muted-foreground">
+              Loading pets...
+            </p>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -248,7 +281,13 @@ export default function PetListPage() {
   if (isPetsError) {
     return (
       <div className="p-6">
-        <p className="text-red-500">Failed to load pets.</p>
+        <Card>
+          <CardContent className="py-6">
+            <p className="text-sm text-destructive">
+              Failed to load pets.
+            </p>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -258,16 +297,18 @@ export default function PetListPage() {
       {/* Header */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+          <h1 className="text-3xl font-bold text-gray-900 mb-1">
             Pet Management
           </h1>
-          <p className="text-gray-600 text-lg">
+          <p className="text-gray-600 text-sm">
             Manage all pets in the system
           </p>
         </div>
         <div className="flex gap-3">
           <Button
-            onClick={() => navigate("/dashboard/pet-management/add")}
+            onClick={() =>
+              navigate("/dashboard/pet-management/add")
+            }
             className="flex items-center gap-2"
           >
             <Plus size={18} />
@@ -276,7 +317,7 @@ export default function PetListPage() {
         </div>
       </div>
 
-      {/* 🔹 Quick Stats */}
+      {/* Quick Stats */}
       <div className="flex justify-center">
         <Card className="w-full max-w-md shadow-sm">
           <CardHeader className="pb-2">
@@ -329,7 +370,7 @@ export default function PetListPage() {
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
             <CardTitle>All Pets</CardTitle>
-            <span className="text-sm text-gray-500 bg-gray-100 px-3 py-1 rounded">
+            <span className="text-sm text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
               {filteredPets.length} pets
             </span>
           </div>
@@ -342,7 +383,6 @@ export default function PetListPage() {
             onDelete={handleDeletePet}
           />
 
-          {/* 🔹 Pagination */}
           <div className="flex flex-col md:flex-row items-center justify-center gap-3 mt-4">
             <div className="text-sm text-gray-500">
               Page {currentPage} of {totalPages}
@@ -359,26 +399,30 @@ export default function PetListPage() {
                 &lt; Previous
               </Button>
 
-              {Array.from({ length: totalPages }).map((_, idx) => {
-                const pageNumber = idx + 1;
-                const isActive = pageNumber === currentPage;
-                return (
-                  <Button
-                    key={pageNumber}
-                    size="sm"
-                    variant={isActive ? "default" : "outline"}
-                    onClick={() => goToPage(pageNumber)}
-                    className={
-                      "w-9 h-9 px-0 text-sm " +
-                      (isActive
-                        ? "bg-indigo-600 text-white hover:bg-indigo-700"
-                        : "bg-white text-gray-700 hover:bg-gray-50")
-                    }
-                  >
-                    {pageNumber}
-                  </Button>
-                );
-              })}
+              {Array.from({ length: totalPages }).map(
+                (_, idx) => {
+                  const pageNumber = idx + 1;
+                  const isActive = pageNumber === currentPage;
+                  return (
+                    <Button
+                      key={pageNumber}
+                      size="sm"
+                      variant={
+                        isActive ? "default" : "outline"
+                      }
+                      onClick={() => goToPage(pageNumber)}
+                      className={
+                        "w-9 h-9 px-0 text-sm " +
+                        (isActive
+                          ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                          : "bg-white text-gray-700 hover:bg-gray-50")
+                      }
+                    >
+                      {pageNumber}
+                    </Button>
+                  );
+                }
+              )}
 
               <Button
                 variant="outline"
@@ -394,7 +438,7 @@ export default function PetListPage() {
         </CardContent>
       </Card>
 
-      {/* 🧨 Delete Confirm Dialog */}
+      {/* Delete dialog */}
       <ConfirmDeleteDialog
         open={isDeleteDialogOpen}
         onOpenChange={(open) => {

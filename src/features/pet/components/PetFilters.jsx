@@ -1,4 +1,3 @@
-// src/components/pets/PetFilters.jsx
 import React, { useState } from "react";
 import {
   Search,
@@ -7,6 +6,10 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
+
+import { Input } from "../../../components/ui/input";
+import { Button } from "../../../components/ui/button";
+import { Badge } from "../../../components/ui/badge";
 
 const PetFilters = ({
   filters,
@@ -66,7 +69,6 @@ const PetFilters = ({
 
   return (
     <div className="bg-white p-4 rounded-lg border border-gray-200 space-y-4">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
           <Filter size={20} />
@@ -79,9 +81,12 @@ const PetFilters = ({
         </h3>
 
         <div className="flex items-center gap-2">
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => setShowAdvanced(!showAdvanced)}
-            className="text-sm text-gray-600 hover:text-gray-800 flex items-center gap-1"
+            className="text-gray-600 hover:text-gray-800 flex items-center gap-1"
           >
             {showAdvanced ? "Hide Options" : "More Options"}
             {showAdvanced ? (
@@ -89,23 +94,24 @@ const PetFilters = ({
             ) : (
               <ChevronDown size={16} />
             )}
-          </button>
+          </Button>
 
           {hasActiveFilters && (
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={onReset}
-              className="text-sm text-red-600 hover:text-red-700 flex items-center gap-1"
+              className="text-red-600 hover:text-red-700 flex items-center gap-1"
             >
               <X size={16} />
               Reset All
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
-      {/* Basic Filters */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Search Filter */}
         {showSearch && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -113,21 +119,20 @@ const PetFilters = ({
             </label>
             <div className="relative">
               <Search
-                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                 size={18}
               />
-              <input
+              <Input
                 type="text"
                 placeholder="Search by name, breed, or owner..."
                 value={filters.search || ""}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="pl-10"
               />
             </div>
           </div>
         )}
 
-        {/* Pet Type */}
         {showTypeFilter && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -136,7 +141,7 @@ const PetFilters = ({
             <select
               value={filters.type || ""}
               onChange={(e) => handleTypeChange(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
               <option value="">All Types</option>
               {petTypes.map((type) => (
@@ -148,7 +153,6 @@ const PetFilters = ({
           </div>
         )}
 
-        {/* Breed */}
         {showTypeFilter && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -158,7 +162,7 @@ const PetFilters = ({
               value={filters.breed || ""}
               onChange={(e) => handleBreedChange(e.target.value)}
               disabled={!filters.type}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 disabled:text-gray-400"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 disabled:text-gray-400"
             >
               <option value="">All Breeds</option>
               {breeds
@@ -179,7 +183,6 @@ const PetFilters = ({
           </div>
         )}
 
-        {/* Status */}
         {showStatusFilter && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -188,7 +191,7 @@ const PetFilters = ({
             <select
               value={filters.status || ""}
               onChange={(e) => handleStatusChange(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
               <option value="">All Status</option>
               <option value="available">Available</option>
@@ -198,22 +201,22 @@ const PetFilters = ({
         )}
       </div>
 
-      {/* Advanced */}
       {showAdvanced && (
         <div className="pt-4 border-t border-gray-200">
           <p className="text-sm text-gray-600 mb-3">
             Additional filtering options
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Gender */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Gender
               </label>
               <select
                 value={filters.gender || ""}
-                onChange={(e) => handleGenderChange(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                onChange={(e) =>
+                  handleGenderChange(e.target.value)
+                }
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               >
                 <option value="">All Genders</option>
                 <option value="Male">Male</option>
@@ -224,66 +227,80 @@ const PetFilters = ({
         </div>
       )}
 
-      {/* Active Badges */}
       {hasActiveFilters && (
         <div className="flex flex-wrap gap-2 pt-3 border-t border-gray-200">
           {filters.search && (
-            <span className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
+            <Badge
+              variant="outline"
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs"
+            >
               Search: {filters.search}
               <button
                 onClick={() => removeFilter("search")}
-                className="text-blue-600 hover:text-blue-800 ml-1"
+                className="ml-1 text-blue-600 hover:text-blue-800"
               >
                 ×
               </button>
-            </span>
+            </Badge>
           )}
           {filters.type && (
-            <span className="inline-flex items-center gap-1 px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">
+            <Badge
+              variant="outline"
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-green-50 border-green-200 text-green-800"
+            >
               Type: {getTypeName(filters.type)}
               <button
                 onClick={() => removeFilter("type")}
-                className="text-green-600 hover:text-green-800 ml-1"
+                className="ml-1 text-green-600 hover:text-green-800"
               >
                 ×
               </button>
-            </span>
+            </Badge>
           )}
           {filters.breed && (
-            <span className="inline-flex items-center gap-1 px-2 py-1 bg-purple-100 text-purple-800 text-xs rounded-full">
+            <Badge
+              variant="outline"
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-purple-50 border-purple-200 text-purple-800"
+            >
               Breed: {getBreedName(filters.breed)}
               <button
                 onClick={() => removeFilter("breed")}
-                className="text-purple-600 hover:text-purple-800 ml-1"
+                className="ml-1 text-purple-600 hover:text-purple-800"
               >
                 ×
               </button>
-            </span>
+            </Badge>
           )}
           {filters.status && (
-            <span className="inline-flex items-center gap-1 px-2 py-1 bg-orange-100 text-orange-800 text-xs rounded-full">
+            <Badge
+              variant="outline"
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-orange-50 border-orange-200 text-orange-800"
+            >
               Status:{" "}
               {filters.status === "available"
                 ? "Available"
                 : "Not Available"}
               <button
                 onClick={() => removeFilter("status")}
-                className="text-orange-600 hover:text-orange-800 ml-1"
+                className="ml-1 text-orange-600 hover:text-orange-800"
               >
                 ×
               </button>
-            </span>
+            </Badge>
           )}
           {filters.gender && (
-            <span className="inline-flex items-center gap-1 px-2 py-1 bg-pink-100 text-pink-800 text-xs rounded-full">
+            <Badge
+              variant="outline"
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-pink-50 border-pink-200 text-pink-800"
+            >
               Gender: {filters.gender}
               <button
                 onClick={() => removeFilter("gender")}
-                className="text-pink-600 hover:text-pink-800 ml-1"
+                className="ml-1 text-pink-600 hover:text-pink-800"
               >
                 ×
               </button>
-            </span>
+            </Badge>
           )}
         </div>
       )}

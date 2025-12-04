@@ -1,12 +1,16 @@
-// src/components/pets/PetForm.jsx
 import React, { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Calendar, Upload, X, Image, Heart } from "lucide-react";
+
 import {
   petFormSchema,
   getPetDefaultValues,
-} from "../../lib/validation/petFormSchema";
+} from "../../../lib/validation/petFormSchema";
+
+import { Input } from "../../../components/ui/input";
+import { Textarea } from "../../../components/ui/textarea";
+import { Button } from "../../../components/ui/button";
 
 const PetForm = ({
   initialData = {},
@@ -16,8 +20,12 @@ const PetForm = ({
   breeds = [],
   showAdoptionOption = true,
 }) => {
-  const [selectedType, setSelectedType] = useState(initialData.type_id || "");
-  const [petImages, setPetImages] = useState(initialData.images || []);
+  const [selectedType, setSelectedType] = useState(
+    initialData.type_id || ""
+  );
+  const [petImages, setPetImages] = useState(
+    initialData.images || []
+  );
 
   const {
     register,
@@ -46,7 +54,9 @@ const PetForm = ({
   const handleImageUpload = (event) => {
     const files = Array.from(event.target.files);
     const validImages = files.filter(
-      (file) => file.type.startsWith("image/") && file.size <= 5 * 1024 * 1024
+      (file) =>
+        file.type.startsWith("image/") &&
+        file.size <= 5 * 1024 * 1024
     );
 
     if (validImages.length + petImages.length > 5) {
@@ -61,14 +71,12 @@ const PetForm = ({
     setPetImages((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // 👇 هون خلينا الفورم يطلع داتا جاهزة للـ API
   const handleFormSubmit = (data) => {
     const payload = {
       ...data,
-      // أسماء الحقول اللي الـ Laravel بدو ياها
       pet_type_id: data.type_id ? Number(data.type_id) : null,
       pet_breed_id: data.breed_id ? Number(data.breed_id) : null,
-      gender: data.gender, // رح نخليه أصلاً lowercase بالـ select
+      gender: data.gender,
       images: petImages,
     };
 
@@ -76,36 +84,40 @@ const PetForm = ({
   };
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
-      {/* Basic Information */}
+    <form
+      onSubmit={handleSubmit(handleFormSubmit)}
+      className="space-y-6"
+    >
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Name */}
         <div className="space-y-2">
           <label className="block text-sm font-medium text-gray-700">
             Pet Name <span className="text-red-500">*</span>
           </label>
-          <input
+          <Input
             type="text"
             {...register("name")}
             placeholder="Enter pet name"
-            className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-              errors.name ? "border-red-300 bg-red-50" : "border-gray-300"
-            }`}
+            className={
+              errors.name ? "border-red-300 bg-red-50" : ""
+            }
           />
           {errors.name && (
-            <p className="text-red-500 text-xs">{errors.name.message}</p>
+            <p className="text-red-500 text-xs">
+              {errors.name.message}
+            </p>
           )}
         </div>
 
-        {/* Type */}
         <div className="space-y-2">
           <label className="block text-sm font-medium text-gray-700">
             Pet Type <span className="text-red-500">*</span>
           </label>
           <select
             {...register("type_id")}
-            className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-              errors.type_id ? "border-red-300 bg-red-50" : "border-gray-300"
+            className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+              errors.type_id
+                ? "border-red-300 bg-red-50"
+                : "border-gray-300"
             }`}
           >
             <option value="">Select Type</option>
@@ -116,11 +128,12 @@ const PetForm = ({
             ))}
           </select>
           {errors.type_id && (
-            <p className="text-red-500 text-xs">{errors.type_id.message}</p>
+            <p className="text-red-500 text-xs">
+              {errors.type_id.message}
+            </p>
           )}
         </div>
 
-        {/* Breed */}
         <div className="space-y-2">
           <label className="block text-sm font-medium text-gray-700">
             Breed <span className="text-red-500">*</span>
@@ -128,46 +141,54 @@ const PetForm = ({
           <select
             {...register("breed_id")}
             disabled={!selectedType}
-            className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-              errors.breed_id ? "border-red-300 bg-red-50" : "border-gray-300"
+            className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+              errors.breed_id
+                ? "border-red-300 bg-red-50"
+                : "border-gray-300"
             } ${!selectedType ? "bg-gray-50 text-gray-400" : ""}`}
           >
             <option value="">
               {selectedType ? "Select Breed" : "Select type first"}
             </option>
             {filteredBreeds.map((breed) => (
-              <option key={breed.breed_id} value={breed.breed_id}>
+              <option
+                key={breed.breed_id}
+                value={breed.breed_id}
+              >
                 {breed.name}
               </option>
             ))}
           </select>
           {errors.breed_id && (
-            <p className="text-red-500 text-xs">{errors.breed_id.message}</p>
+            <p className="text-red-500 text-xs">
+              {errors.breed_id.message}
+            </p>
           )}
         </div>
 
-        {/* Gender */}
         <div className="space-y-2">
           <label className="block text-sm font-medium text-gray-700">
             Gender <span className="text-red-500">*</span>
           </label>
           <select
             {...register("gender")}
-            className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-              errors.gender ? "border-red-300 bg-red-50" : "border-gray-300"
+            className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+              errors.gender
+                ? "border-red-300 bg-red-50"
+                : "border-gray-300"
             }`}
           >
             <option value="">Select Gender</option>
-            {/* 👇 values lowercase عشان تتطابق مع الـ API والفلترة */}
             <option value="male">Male</option>
             <option value="female">Female</option>
           </select>
           {errors.gender && (
-            <p className="text-red-500 text-xs">{errors.gender.message}</p>
+            <p className="text-red-500 text-xs">
+              {errors.gender.message}
+            </p>
           )}
         </div>
 
-        {/* DOB */}
         <div className="space-y-2 md:col-span-2">
           <label className="block text-sm font-medium text-gray-700">
             Date of Birth <span className="text-red-500">*</span>
@@ -175,16 +196,16 @@ const PetForm = ({
           <div className="max-w-xs">
             <div className="relative">
               <Calendar
-                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                 size={18}
               />
-              <input
+              <Input
                 type="date"
                 {...register("date_of_birth")}
-                className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                className={`pl-10 ${
                   errors.date_of_birth
                     ? "border-red-300 bg-red-50"
-                    : "border-gray-300"
+                    : ""
                 }`}
                 lang="en"
               />
@@ -201,7 +222,6 @@ const PetForm = ({
         </div>
       </div>
 
-      {/* Images */}
       <div className="space-y-4">
         <label className="block text-sm font-medium text-gray-700 flex items-center gap-2">
           <Image size={16} />
@@ -218,7 +238,10 @@ const PetForm = ({
             className="hidden"
           />
           <label htmlFor="pet-images" className="cursor-pointer">
-            <Upload className="mx-auto text-gray-400 mb-2" size={32} />
+            <Upload
+              className="mx-auto text-gray-400 mb-2"
+              size={32}
+            />
             <p className="text-sm text-gray-600 mb-1">
               Click to upload images or drag and drop
             </p>
@@ -259,20 +282,18 @@ const PetForm = ({
         )}
       </div>
 
-      {/* Description */}
       <div className="space-y-2">
         <label className="block text-sm font-medium text-gray-700">
           Description
         </label>
-        <textarea
+        <Textarea
           {...register("description")}
           rows={4}
           placeholder="Describe the pet's personality, habits, special needs..."
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+          className="resize-none"
         />
       </div>
 
-      {/* Adoption */}
       {showAdoptionOption && (
         <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-lg border border-gray-200">
           <input
@@ -283,7 +304,7 @@ const PetForm = ({
           />
           <label
             htmlFor="adoption-checkbox"
-            className="flex items-center gap-2 cursor-pointer"
+            className="flex items-center gap-2 cursor-pointer text-sm"
           >
             <Heart size={16} className="text-blue-500" />
             Ready for Adoption
@@ -291,12 +312,11 @@ const PetForm = ({
         </div>
       )}
 
-      {/* Submit */}
       <div className="flex gap-3 justify-end pt-6 border-t border-gray-200">
-        <button
+        <Button
           type="submit"
           disabled={isSubmitting}
-          className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          className="flex items-center gap-2"
         >
           {isSubmitting ? (
             <>
@@ -308,7 +328,7 @@ const PetForm = ({
           ) : (
             "Add Pet"
           )}
-        </button>
+        </Button>
       </div>
     </form>
   );

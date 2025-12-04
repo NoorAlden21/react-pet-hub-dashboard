@@ -4,8 +4,7 @@ import React, { useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, PawPrint } from "lucide-react";
 
-import PetForm from "../../../components/pets/PetForm";
-
+import PetForm from "../../../features/pet/components/PetForm";
 import { Button } from "../../../components/ui/button";
 import {
   Card,
@@ -21,76 +20,92 @@ import {
 import { useGetPetTypesQuery } from "../../../features/petType/petTypeApiSlice";
 import { useGetPetBreedsQuery } from "../../../features/petBreed/petBreedApiSlice";
 
+// ---------- Helpers خارج الكومبوننت ----------
+
+const normalizePet = (found) => {
+  if (!found) return null;
+
+  return {
+    pet_id: found.id,
+    name: found.name ?? "",
+    gender: found.gender ?? "",
+    date_of_birth: found.date_of_birth ?? "",
+    description: found.description ?? "",
+    is_adoptable: !!found.is_adoptable,
+    type_id: found.pet_type?.id ? String(found.pet_type.id) : "",
+    breed_id: found.pet_breed?.id ? String(found.pet_breed.id) : "",
+  };
+};
+
+const mapPetTypes = (petTypesResponse) => {
+  if (!petTypesResponse) return [];
+  const raw = petTypesResponse.data ?? petTypesResponse;
+
+  return raw.map((t) => ({
+    type_id: t.id,
+    name: t.name,
+  }));
+};
+
+const mapBreeds = (petBreedsResponse) => {
+  if (!petBreedsResponse) return [];
+  const raw = petBreedsResponse.data ?? petBreedsResponse;
+
+  return raw.map((b) => {
+    const typeId = b.pet_type_id ?? b.pet_type?.id ?? null;
+
+    return {
+      breed_id: b.id,
+      name: b.name,
+      type_id: typeId,
+      pet_type_id: typeId,
+    };
+  });
+};
+
+// ---------- الكومبوننت الرئيسي ----------
+
 const EditPetPage = () => {
   const navigate = useNavigate();
   const { id } = useParams();
 
   const petId = Number(id);
 
-  // جلب الحيوانات
-  const { data: petsResponse, isLoading: isPetsLoading } = useGetPetsQuery();
+  const { data: petsResponse, isLoading: isPetsLoading } =
+    useGetPetsQuery();
 
-  // جلب الأنواع
   const { data: petTypesResponse, isLoading: isTypesLoading } =
     useGetPetTypesQuery();
 
-  // جلب السلالات
   const { data: petBreedsResponse, isLoading: isBreedsLoading } =
     useGetPetBreedsQuery();
 
-  // mutation للتعديل
-  const [updatePet, { isLoading: isUpdating }] = useUpdatePetMutation();
+  const [updatePet, { isLoading: isUpdating }] =
+    useUpdatePetMutation();
 
-  // تجهيز بيانات الحيوان المطلوب تعديلو كـ initialData للـ PetForm
   const pet = useMemo(() => {
     if (!petsResponse) return null;
 
     const raw = petsResponse.data ?? petsResponse;
     const found = raw.find((p) => p.id === petId);
-    if (!found) return null;
 
-    return {
-      pet_id: found.id,
-      name: found.name ?? "",
-      gender: found.gender ?? "",
-      date_of_birth: found.date_of_birth ?? "",
-      description: found.description ?? "",
-      is_adoptable: !!found.is_adoptable,
-      // 👇 لازم Strings لأن الـ schema والـ form متوقعين string لهدول
-      type_id: found.pet_type?.id ? String(found.pet_type.id) : "",
-      breed_id: found.pet_breed?.id ? String(found.pet_breed.id) : "",
-    };
+    return normalizePet(found);
   }, [petsResponse, petId]);
 
-  // تجهيز pet types للـ form
-  const petTypes = useMemo(() => {
-    if (!petTypesResponse) return [];
-    const raw = petTypesResponse.data ?? petTypesResponse;
+  const petTypes = useMemo(
+    () => mapPetTypes(petTypesResponse),
+    [petTypesResponse]
+  );
 
-    return raw.map((t) => ({
-      type_id: t.id,
-      name: t.name,
-    }));
-  }, [petTypesResponse]);
+  const breeds = useMemo(
+    () => mapBreeds(petBreedsResponse),
+    [petBreedsResponse]
+  );
 
-  // تجهيز breeds للـ form
-  const breeds = useMemo(() => {
-    if (!petBreedsResponse) return [];
-    const raw = petBreedsResponse.data ?? petBreedsResponse;
+  // هذا لزر السبميت فقط
+  const isLoading =
+    isPetsLoading || isTypesLoading || isBreedsLoading || isUpdating;
 
-    return raw.map((b) => {
-      const typeId = b.pet_type_id ?? b.pet_type?.id ?? null;
-
-      return {
-        breed_id: b.id,
-        name: b.name,
-        type_id: typeId,
-        pet_type_id: typeId,
-      };
-    });
-  }, [petBreedsResponse]);
-
-  // سبميت التعديل
   const handleUpdatePet = async (dataFromForm) => {
     try {
       console.log("data from form (edit):", dataFromForm);
@@ -98,7 +113,6 @@ const EditPetPage = () => {
       const payload = {
         id: petId,
         ...dataFromForm,
-        // نضمن إنها سترينغ عشان ما يرجع 422 من Laravel
         description: dataFromForm.description ?? "",
       };
 
@@ -112,20 +126,47 @@ const EditPetPage = () => {
     }
   };
 
-  const isLoading =
-    isPetsLoading || isTypesLoading || isBreedsLoading || isUpdating;
-
-  if (isPetsLoading || !pet) {
+  // 🔹 حالة التحميل (أي داتا لسا ما وصلت)
+  if (isPetsLoading || isTypesLoading || isBreedsLoading) {
     return (
       <div className="p-6 max-w-4xl mx-auto">
-        <p className="text-center text-gray-500">Loading pet data...</p>
+        <p className="text-center text-gray-500">
+          Loading pet data...
+        </p>
+      </div>
+    );
+  }
+
+  // 🔹 حالة عدم وجود الحيوان
+  if (!pet) {
+    return (
+      <div className="p-6 max-w-4xl mx-auto">
+        <Card className="shadow-sm border border-slate-100 bg-white">
+          <CardContent className="py-10 flex flex-col items-center gap-3">
+            <p className="text-lg font-semibold text-slate-900">
+              Pet not found
+            </p>
+            <p className="text-sm text-slate-500 text-center max-w-md">
+              The pet you are trying to edit does not exist or may have
+              been removed.
+            </p>
+            <Button
+              variant="outline"
+              className="mt-2"
+              onClick={() => navigate("/dashboard/pet-management")}
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Pets
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
   return (
     <div className="p-6 space-y-6 max-w-4xl mx-auto">
-      {/* زر الرجوع */}
+      {/* Back button */}
       <div>
         <Button
           variant="outline"
@@ -138,7 +179,7 @@ const EditPetPage = () => {
         </Button>
       </div>
 
-      {/* كرت عنوان الصفحة */}
+      {/* Page header card */}
       <Card className="shadow-sm border border-slate-100 bg-white/80">
         <CardHeader className="flex flex-col items-center gap-3 py-6">
           <div className="relative">
@@ -159,7 +200,7 @@ const EditPetPage = () => {
         </CardHeader>
       </Card>
 
-      {/* كرت معلومات الحيوان */}
+      {/* Form card */}
       <Card className="shadow-sm border border-slate-100 bg-white">
         <CardHeader className="border-b border-slate-100 pb-4">
           <div className="flex items-center gap-3">

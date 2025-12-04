@@ -1,5 +1,51 @@
 // src/lib/mockData.js
 
+export const defaultProductImages = {
+  dogFood:
+    "https://images.pexels.com/photos/5731865/pexels-photo-5731865.jpeg?auto=compress&cs=tinysrgb&w=400",
+  catFood:
+    "https://images.pexels.com/photos/6235108/pexels-photo-6235108.jpeg?auto=compress&cs=tinysrgb&w=400",
+  toy: "https://images.pexels.com/photos/15639115/pexels-photo-15639115.jpeg?auto=compress&cs=tinysrgb&w=400",
+  bed: "https://images.pexels.com/photos/7474391/pexels-photo-7474391.jpeg?auto=compress&cs=tinysrgb&w=400",
+};
+export const mockProducts = [
+  {
+    id: 1,
+    name: "Premium Dog Food",
+    description: "High-quality dry food for adult dogs.",
+    price: 29.99,
+    stock_quantity: 25,
+    category: "Food",
+    image_url: defaultProductImages.dogFood,
+  },
+  {
+    id: 2,
+    name: "Indoor Cat Food",
+    description: "Balanced nutrition for indoor cats.",
+    price: 24.5,
+    stock_quantity: 18,
+    category: "Food",
+    image_url: defaultProductImages.catFood,
+  },
+  {
+    id: 3,
+    name: "Rubber Bone Toy",
+    description: "Durable chew toy for active dogs.",
+    price: 9.99,
+    stock_quantity: 40,
+    category: "Toys",
+    image_url: defaultProductImages.toy,
+  },
+  {
+    id: 4,
+    name: "Soft Pet Bed",
+    description: "Comfortable bed suitable for small dogs and cats.",
+    price: 39.99,
+    stock_quantity: 10,
+    category: "Beds",
+    image_url: defaultProductImages.bed,
+  },
+];
 export const mockPets = [
   {
     pet_id: 1,
@@ -92,8 +138,7 @@ export const mockPets = [
     breed_id: 10,
     date_of_birth: "2023-03-20",
     gender: "Female",
-    description:
-      "Fluffy and gentle rabbit. Very clean and litter-trained.",
+    description: "Fluffy and gentle rabbit. Very clean and litter-trained.",
     is_adoptable: false,
     images: [
       "https://images.unsplash.com/photo-1585110396000-c9ffd4e4b308?w=400&h=300&fit=crop",

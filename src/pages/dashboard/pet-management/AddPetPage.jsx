@@ -1,11 +1,10 @@
 // src/pages/dashboard/pet-management/AddPetPage.jsx
 
-import React from "react";
+import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, PawPrint } from "lucide-react";
 
-import PetForm from "../../../components/pets/PetForm";
-
+import PetForm from "../../../features/pet/components/PetForm";
 import { Button } from "../../../components/ui/button";
 import {
   Card,
@@ -18,6 +17,36 @@ import { useCreatePetMutation } from "../../../features/pet/petApiSlice";
 import { useGetPetTypesQuery } from "../../../features/petType/petTypeApiSlice";
 import { useGetPetBreedsQuery } from "../../../features/petBreed/petBreedApiSlice";
 
+// ---------- Helpers خارج الكومبوننت ----------
+
+const mapPetTypes = (petTypesResponse) => {
+  if (!petTypesResponse) return [];
+  const raw = petTypesResponse.data ?? petTypesResponse;
+
+  return raw.map((t) => ({
+    type_id: t.id,
+    name: t.name,
+  }));
+};
+
+const mapBreeds = (petBreedsResponse) => {
+  if (!petBreedsResponse) return [];
+  const raw = petBreedsResponse.data ?? petBreedsResponse;
+
+  return raw.map((b) => {
+    const typeId = b.pet_type_id ?? b.pet_type?.id ?? null;
+
+    return {
+      breed_id: b.id,
+      name: b.name,
+      type_id: typeId,
+      pet_type_id: typeId,
+    };
+  });
+};
+
+// ---------- الكومبوننت الرئيسي ----------
+
 const AddPetPage = () => {
   const navigate = useNavigate();
 
@@ -27,33 +56,21 @@ const AddPetPage = () => {
   const { data: petBreedsResponse, isLoading: isBreedsLoading } =
     useGetPetBreedsQuery();
 
-  const [createPet, { isLoading: isSubmitting }] = useCreatePetMutation();
+  const [createPet, { isLoading: isSubmitting }] =
+    useCreatePetMutation();
 
-  const petTypes = React.useMemo(() => {
-    if (!petTypesResponse) return [];
-    const raw = petTypesResponse.data ?? petTypesResponse;
+  const petTypes = useMemo(
+    () => mapPetTypes(petTypesResponse),
+    [petTypesResponse]
+  );
 
-    return raw.map((t) => ({
-      type_id: t.id,
-      name: t.name,
-    }));
-  }, [petTypesResponse]);
+  const breeds = useMemo(
+    () => mapBreeds(petBreedsResponse),
+    [petBreedsResponse]
+  );
 
-  const breeds = React.useMemo(() => {
-    if (!petBreedsResponse) return [];
-    const raw = petBreedsResponse.data ?? petBreedsResponse;
-
-    return raw.map((b) => {
-      const typeId = b.pet_type_id ?? b.pet_type?.id ?? null;
-
-      return {
-        breed_id: b.id,
-        name: b.name,
-        type_id: typeId,
-        pet_type_id: typeId,
-      };
-    });
-  }, [petBreedsResponse]);
+  // تحميل الداتا الخاصة بالفورم (types + breeds)
+  const isLoadingData = isTypesLoading || isBreedsLoading;
 
   const handleCreatePet = async (dataFromForm) => {
     try {
@@ -61,7 +78,10 @@ const AddPetPage = () => {
 
       const payload = {
         ...dataFromForm,
-        owner_id: dataFromForm.owner_id ?? dataFromForm.ownerId ?? 1,
+        owner_id:
+          dataFromForm.owner_id ??
+          dataFromForm.ownerId ??
+          1,
         // مهم عشان 422 تبع "description must be a string"
         description: dataFromForm.description ?? "",
       };
@@ -73,11 +93,24 @@ const AddPetPage = () => {
       navigate("/dashboard/pet-management");
     } catch (error) {
       console.error("Failed to create pet:", error);
-      // هون ممكن تحط Toast لو حاب
+      // TODO: ممكن تضيف Toast هون لاحقاً
     }
   };
 
-  const isLoading = isSubmitting || isTypesLoading || isBreedsLoading;
+  // 🔹 حالة التحميل (قبل ما توصل الـ types و الـ breeds)
+  if (isLoadingData) {
+    return (
+      <div className="p-6 max-w-4xl mx-auto">
+        <Card className="shadow-sm border border-slate-100 bg-white">
+          <CardContent className="py-10">
+            <p className="text-center text-gray-500">
+              Loading form data...
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6 max-w-4xl mx-auto">
@@ -136,7 +169,7 @@ const AddPetPage = () => {
         <CardContent className="pt-6">
           <PetForm
             onSubmit={handleCreatePet}
-            isSubmitting={isLoading}
+            isSubmitting={isSubmitting}
             petTypes={petTypes}
             breeds={breeds}
             showAdoptionOption={true}

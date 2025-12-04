@@ -1,9 +1,14 @@
 // src/pages/dashboard/pet-management/PetTypesBreedsPage.jsx
 
 import React, { useState, useMemo } from "react";
-import { PawPrint, Trash2, Plus, CheckCircle2 } from "lucide-react";
+import {
+  PawPrint,
+  Trash2,
+  Plus,
+  CheckCircle2,
+  Pencil,
+} from "lucide-react";
 
-// shadcn ui
 import { Button } from "../../../components/ui/button";
 import {
   Card,
@@ -24,92 +29,141 @@ import {
 
 import ConfirmDeleteDialog from "../../../components/ui/confirm-delete-dialog";
 
-// RTK Query hooks for pet types
 import {
   useGetPetTypesQuery,
   useCreatePetTypeMutation,
   useDeletePetTypeMutation,
+  useUpdatePetTypeMutation,
 } from "../../../features/petType/petTypeApiSlice";
 
-// RTK Query hooks for breeds
 import {
   useCreatePetBreedMutation,
   useDeletePetBreedMutation,
+  useUpdatePetBreedMutation,
 } from "../../../features/petBreed/petBreedApiSlice";
 
+// ---------- Helpers خارج الكومبوننت ----------
+
+const mapTypesFromResponse = (petTypesResponse) => {
+  if (!petTypesResponse) return [];
+
+  const raw = petTypesResponse.data ?? petTypesResponse;
+
+  return raw.map((t) => ({
+    type_id: t.id,
+    name: t.name,
+    breeds: (t.breeds || []).map((b) => ({
+      breed_id: b.id,
+      name: b.name,
+    })),
+  }));
+};
+
+const getBreedsCountForType = (types, typeId) => {
+  const type = types.find((t) => t.type_id === typeId);
+  return type?.breeds?.length ?? 0;
+};
+
+const filterTypesList = (types, search) => {
+  const q = search.trim().toLowerCase();
+  if (!q) return types;
+  return types.filter((t) =>
+    t.name.toLowerCase().includes(q)
+  );
+};
+
+const filterBreedsList = (selectedType, search) => {
+  if (!selectedType) return [];
+  const q = search.trim().toLowerCase();
+  const list = selectedType.breeds || [];
+  if (!q) return list;
+  return list.filter((b) =>
+    b.name.toLowerCase().includes(q)
+  );
+};
+
+// ---------- الكومبوننت الرئيسي ----------
+
 const PetTypesBreedsPage = () => {
-  // كويري جلب أنواع الحيوانات من الـ API (وفيها الـ breeds جوّاها)
   const {
     data: petTypesResponse,
     isLoading: isTypesLoading,
     isError: isTypesError,
   } = useGetPetTypesQuery();
 
-  // mutations للأنواع
   const [createPetType, { isLoading: isCreatingType }] =
     useCreatePetTypeMutation();
   const [deletePetType, { isLoading: isDeletingType }] =
     useDeletePetTypeMutation();
+  const [updatePetType, { isLoading: isUpdatingType }] =
+    useUpdatePetTypeMutation();
 
-  // mutations للسلالات
   const [createPetBreed, { isLoading: isCreatingBreed }] =
     useCreatePetBreedMutation();
   const [deletePetBreed, { isLoading: isDeletingBreed }] =
     useDeletePetBreedMutation();
+  const [updatePetBreed, { isLoading: isUpdatingBreed }] =
+    useUpdatePetBreedMutation();
 
-  // نحول نتيجة الـ API لليست جاهزة للاستخدام في الواجهة
-  const types = useMemo(() => {
-    if (!petTypesResponse) return [];
+  const types = useMemo(
+    () => mapTypesFromResponse(petTypesResponse),
+    [petTypesResponse]
+  );
 
-    const raw = petTypesResponse.data ?? petTypesResponse;
-
-    return raw.map((t) => ({
-      type_id: t.id,
-      name: t.name,
-      breeds: (t.breeds || []).map((b) => ({
-        breed_id: b.id,
-        name: b.name,
-      })),
-    }));
-  }, [petTypesResponse]);
-
-  // ID المختار حاليًا
   const [selectedTypeId, setSelectedTypeId] = useState(null);
 
-  // النوع المختار فعلياً:
   const selectedType = useMemo(() => {
     if (!types.length) return null;
-
-    const found = types.find((t) => t.type_id === selectedTypeId);
+    const found = types.find(
+      (t) => t.type_id === selectedTypeId
+    );
     return found ?? types[0];
   }, [types, selectedTypeId]);
 
-  // بحث
   const [typeSearch, setTypeSearch] = useState("");
   const [breedSearch, setBreedSearch] = useState("");
 
   // Dialog إضافة نوع
-  const [isTypeDialogOpen, setIsTypeDialogOpen] = useState(false);
+  const [isTypeDialogOpen, setIsTypeDialogOpen] =
+    useState(false);
   const [typeName, setTypeName] = useState("");
   const [typeError, setTypeError] = useState("");
 
   // Dialog إضافة سلالة
-  const [isBreedDialogOpen, setIsBreedDialogOpen] = useState(false);
+  const [isBreedDialogOpen, setIsBreedDialogOpen] =
+    useState(false);
   const [breedName, setBreedName] = useState("");
   const [breedError, setBreedError] = useState("");
 
-  const getBreedsCountForType = (typeId) => {
-    const type = types.find((t) => t.type_id === typeId);
-    return type?.breeds?.length ?? 0;
-  };
-
-  // ---------- Delete dialog (مشترك Type/Breed) ----------
-  const [deleteTarget, setDeleteTarget] = useState(null); // type or breed object
+  // Delete dialog (type / breed)
+  const [deleteTarget, setDeleteTarget] = useState(null); // type or breed
   const [deleteMode, setDeleteMode] = useState(null); // "type" | "breed"
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] =
+    useState(false);
+
+  const isDeleting = isDeletingType || isDeletingBreed;
+
+  // ---------- Edit dialogs state ----------
+
+  // Edit type
+  const [isEditTypeDialogOpen, setIsEditTypeDialogOpen] =
+    useState(false);
+  const [typeBeingEdited, setTypeBeingEdited] =
+    useState(null);
+  const [editTypeName, setEditTypeName] = useState("");
+  const [editTypeError, setEditTypeError] = useState("");
+
+  // Edit breed
+  const [isEditBreedDialogOpen, setIsEditBreedDialogOpen] =
+    useState(false);
+  const [breedBeingEdited, setBreedBeingEdited] =
+    useState(null);
+  const [editBreedName, setEditBreedName] = useState("");
+  const [editBreedError, setEditBreedError] =
+    useState("");
 
   const closeDeleteDialog = () => {
-    if (isDeletingType || isDeletingBreed) return;
+    if (isDeleting) return;
     setIsDeleteDialogOpen(false);
     setDeleteTarget(null);
     setDeleteMode(null);
@@ -122,7 +176,6 @@ const PetTypesBreedsPage = () => {
       if (deleteMode === "type") {
         await deletePetType(deleteTarget.type_id).unwrap();
 
-        // لو حذفت النوع المختار حالياً
         if (selectedType?.type_id === deleteTarget.type_id) {
           const remaining = types.filter(
             (t) => t.type_id !== deleteTarget.type_id
@@ -135,7 +188,8 @@ const PetTypesBreedsPage = () => {
     } catch (error) {
       console.error("Delete error:", error);
       alert(
-        error?.data?.message || "Failed to delete item. Please try again."
+        error?.data?.message ||
+          "Failed to delete item. Please try again."
       );
     } finally {
       closeDeleteDialog();
@@ -154,7 +208,8 @@ const PetTypesBreedsPage = () => {
     }
 
     const exists = types.some(
-      (t) => t.name.toLowerCase() === trimmed.toLowerCase()
+      (t) =>
+        t.name.toLowerCase() === trimmed.toLowerCase()
     );
     if (exists) {
       setTypeError("This type already exists.");
@@ -162,7 +217,9 @@ const PetTypesBreedsPage = () => {
     }
 
     try {
-      const result = await createPetType({ name: trimmed }).unwrap();
+      const result = await createPetType({
+        name: trimmed,
+      }).unwrap();
 
       const createdId = result.type_id ?? result.id ?? null;
       if (createdId) {
@@ -174,7 +231,8 @@ const PetTypesBreedsPage = () => {
     } catch (error) {
       console.error(error);
       setTypeError(
-        error?.data?.message || "Failed to create pet type. Please try again."
+        error?.data?.message ||
+          "Failed to create pet type. Please try again."
       );
     }
   };
@@ -182,13 +240,63 @@ const PetTypesBreedsPage = () => {
   const handleDeleteType = (type) => {
     const hasBreeds = (type.breeds || []).length > 0;
     if (hasBreeds) {
-      alert("You cannot delete a type that has breeds linked to it.");
+      alert(
+        "You cannot delete a type that has breeds linked to it."
+      );
       return;
     }
 
     setDeleteMode("type");
     setDeleteTarget(type);
     setIsDeleteDialogOpen(true);
+  };
+
+  const openEditTypeDialog = (type) => {
+    setTypeBeingEdited(type);
+    setEditTypeName(type.name);
+    setEditTypeError("");
+    setIsEditTypeDialogOpen(true);
+  };
+
+  const handleUpdateType = async () => {
+    if (!typeBeingEdited) return;
+
+    setEditTypeError("");
+    const trimmed = editTypeName.trim();
+
+    if (!trimmed) {
+      setEditTypeError("Type name is required.");
+      return;
+    }
+
+    const exists = types.some(
+      (t) =>
+        t.type_id !== typeBeingEdited.type_id &&
+        t.name.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (exists) {
+      setEditTypeError("This type already exists.");
+      return;
+    }
+
+    try {
+      const payload = {
+        id: typeBeingEdited.type_id,
+        name: trimmed,
+      };
+
+      await updatePetType(payload).unwrap();
+
+      setIsEditTypeDialogOpen(false);
+      setTypeBeingEdited(null);
+      setEditTypeName("");
+    } catch (error) {
+      console.error("update type error:", error);
+      setEditTypeError(
+        error?.data?.message ||
+          "Failed to update pet type. Please try again."
+      );
+    }
   };
 
   // ------- Breeds Handlers -------
@@ -209,10 +317,13 @@ const PetTypesBreedsPage = () => {
 
     const exists =
       selectedType.breeds?.some(
-        (b) => b.name.toLowerCase() === trimmed.toLowerCase()
+        (b) =>
+          b.name.toLowerCase() === trimmed.toLowerCase()
       ) ?? false;
     if (exists) {
-      setBreedError("This breed already exists for this type.");
+      setBreedError(
+        "This breed already exists for this type."
+      );
       return;
     }
 
@@ -234,11 +345,12 @@ const PetTypesBreedsPage = () => {
       const apiMessage =
         error?.data?.message ||
         (error?.data?.errors &&
-          Object.values(error.data.errors)[0]?.[0]) ||
+          Object.values(error.data.errors || {})[0]?.[0]) ||
         null;
 
       setBreedError(
-        apiMessage || "Failed to create breed. Please try again."
+        apiMessage ||
+          "Failed to create breed. Please try again."
       );
     }
   };
@@ -249,23 +361,85 @@ const PetTypesBreedsPage = () => {
     setIsDeleteDialogOpen(true);
   };
 
-  // فلترة
-  const filteredTypes = types.filter((t) =>
-    t.name.toLowerCase().includes(typeSearch.toLowerCase())
+  const openEditBreedDialog = (breed) => {
+    setBreedBeingEdited(breed);
+    setEditBreedName(breed.name);
+    setEditBreedError("");
+    setIsEditBreedDialogOpen(true);
+  };
+
+  const handleUpdateBreed = async () => {
+    if (!breedBeingEdited || !selectedType) return;
+
+    setEditBreedError("");
+    const trimmed = editBreedName.trim();
+
+    if (!trimmed) {
+      setEditBreedError("Breed name is required.");
+      return;
+    }
+
+    const exists =
+      selectedType.breeds?.some(
+        (b) =>
+          b.breed_id !== breedBeingEdited.breed_id &&
+          b.name.toLowerCase() === trimmed.toLowerCase()
+      ) ?? false;
+
+    if (exists) {
+      setEditBreedError(
+        "This breed already exists for this type."
+      );
+      return;
+    }
+
+    try {
+      const payload = {
+        id: breedBeingEdited.breed_id,
+        name: trimmed,
+        name_en: trimmed,
+        name_ar: trimmed,
+      };
+
+      await updatePetBreed(payload).unwrap();
+
+      setIsEditBreedDialogOpen(false);
+      setBreedBeingEdited(null);
+      setEditBreedName("");
+    } catch (error) {
+      console.error("update breed error:", error);
+
+      const apiMessage =
+        error?.data?.message ||
+        (error?.data?.errors &&
+          Object.values(error.data.errors || {})[0]?.[0]) ||
+        null;
+
+      setEditBreedError(
+        apiMessage ||
+          "Failed to update breed. Please try again."
+      );
+    }
+  };
+
+  // فلترة بالـ memo
+  const filteredTypes = useMemo(
+    () => filterTypesList(types, typeSearch),
+    [types, typeSearch]
   );
 
-  const filteredBreeds =
-    selectedType == null
-      ? []
-      : (selectedType.breeds || []).filter((b) =>
-          b.name.toLowerCase().includes(breedSearch.toLowerCase())
-        );
+  const filteredBreeds = useMemo(
+    () => filterBreedsList(selectedType, breedSearch),
+    [selectedType, breedSearch]
+  );
 
   // حالات تحميل/خطأ للـ types
   if (isTypesLoading) {
     return (
       <div className="p-6">
-        <p className="text-gray-500">Loading pet types...</p>
+        <p className="text-gray-500">
+          Loading pet types...
+        </p>
       </div>
     );
   }
@@ -273,7 +447,9 @@ const PetTypesBreedsPage = () => {
   if (isTypesError) {
     return (
       <div className="p-6">
-        <p className="text-red-500">Failed to load pet types.</p>
+        <p className="text-red-500">
+          Failed to load pet types.
+        </p>
       </div>
     );
   }
@@ -283,7 +459,7 @@ const PetTypesBreedsPage = () => {
       {/* Header */}
       <div>
         <h1 className="text-3xl font-bold text-gray-900 mb-2">
-          Types & Breeds Management
+          Types &amp; Breeds Management
         </h1>
         <p className="text-gray-600 text-lg">
           Manage pet types and their breeds.
@@ -296,8 +472,12 @@ const PetTypesBreedsPage = () => {
         <Card className="h-full">
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-lg font-semibold">Pet Types</CardTitle>
-              <p className="text-xs text-gray-500">Select a category</p>
+              <CardTitle className="text-lg font-semibold">
+                Pet Types
+              </CardTitle>
+              <p className="text-xs text-gray-500">
+                Select a category
+              </p>
             </div>
 
             {/* Dialog Add Type */}
@@ -317,20 +497,32 @@ const PetTypesBreedsPage = () => {
 
               <DialogContent className="max-w-md">
                 <DialogHeader>
-                  <DialogTitle>Add New Pet Type</DialogTitle>
+                  <DialogTitle>
+                    Add New Pet Type
+                  </DialogTitle>
                 </DialogHeader>
 
                 <div className="space-y-3">
-                  <Label htmlFor="type-name">Type Name</Label>
+                  <Label htmlFor="type-name">
+                    Type Name
+                  </Label>
                   <Input
                     id="type-name"
                     value={typeName}
-                    onChange={(e) => setTypeName(e.target.value)}
+                    onChange={(e) =>
+                      setTypeName(e.target.value)
+                    }
                     placeholder="e.g. Dog, Cat, Bird..."
-                    className={typeError ? "border-red-300 bg-red-50" : ""}
+                    className={
+                      typeError
+                        ? "border-red-300 bg-red-50"
+                        : ""
+                    }
                   />
                   {typeError && (
-                    <p className="text-xs text-red-500">{typeError}</p>
+                    <p className="text-xs text-red-500">
+                      {typeError}
+                    </p>
                   )}
                 </div>
 
@@ -340,7 +532,9 @@ const PetTypesBreedsPage = () => {
                     className="bg-indigo-600 hover:bg-indigo-700"
                     disabled={isCreatingType}
                   >
-                    {isCreatingType ? "Saving..." : "Confirm"}
+                    {isCreatingType
+                      ? "Saving..."
+                      : "Confirm"}
                   </Button>
                   <Button
                     variant="outline"
@@ -364,25 +558,36 @@ const PetTypesBreedsPage = () => {
               <Input
                 placeholder="Search..."
                 value={typeSearch}
-                onChange={(e) => setTypeSearch(e.target.value)}
+                onChange={(e) =>
+                  setTypeSearch(e.target.value)
+                }
               />
             </div>
 
             {/* Types list */}
             <div className="space-y-3 max-h-[480px] overflow-auto pr-1">
               {filteredTypes.length === 0 && (
-                <p className="text-sm text-gray-500">No types found.</p>
+                <p className="text-sm text-gray-500">
+                  No types found.
+                </p>
               )}
 
               {filteredTypes.map((type) => {
                 const isSelected =
-                  selectedType && type.type_id === selectedType.type_id;
-                const count = getBreedsCountForType(type.type_id);
+                  selectedType &&
+                  type.type_id ===
+                    selectedType.type_id;
+                const count = getBreedsCountForType(
+                  types,
+                  type.type_id
+                );
 
                 return (
                   <div
                     key={type.type_id}
-                    onClick={() => setSelectedTypeId(type.type_id)}
+                    onClick={() =>
+                      setSelectedTypeId(type.type_id)
+                    }
                     className={[
                       "flex items-center justify-between rounded-2xl border p-3 cursor-pointer transition shadow-sm",
                       isSelected
@@ -408,13 +613,30 @@ const PetTypesBreedsPage = () => {
                       {isSelected && (
                         <CheckCircle2 className="w-5 h-5 text-indigo-500" />
                       )}
+
+                      {/* Edit type */}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-gray-500 hover:bg-gray-50"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditTypeDialog(type);
+                        }}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+
+                      {/* Delete type */}
                       <Button
                         variant="ghost"
                         size="icon"
                         className="text-red-500 hover:bg-red-50"
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (!isDeletingType) handleDeleteType(type);
+                          if (!isDeletingType) {
+                            handleDeleteType(type);
+                          }
                         }}
                         disabled={isDeletingType}
                       >
@@ -430,11 +652,12 @@ const PetTypesBreedsPage = () => {
 
         {/* ========== RIGHT: BREEDS ========== */}
         <div className="space-y-4">
-          {selectedType == null ? (
+          {!selectedType ? (
             <Card className="h-full flex items-center justify-center">
               <CardContent>
                 <p className="text-gray-500">
-                  Select a pet type on the left to view its breeds.
+                  Select a pet type on the left to view its
+                  breeds.
                 </p>
               </CardContent>
             </Card>
@@ -455,7 +678,8 @@ const PetTypesBreedsPage = () => {
                         {selectedType.name} Breeds
                       </h2>
                       <p className="text-xs md:text-sm text-gray-500">
-                        {filteredBreeds.length} breeds available
+                        {filteredBreeds.length} breeds
+                        available
                       </p>
                     </div>
                   </div>
@@ -483,16 +707,26 @@ const PetTypesBreedsPage = () => {
                   </DialogHeader>
 
                   <div className="space-y-3">
-                    <Label htmlFor="breed-name">Breed Name</Label>
+                    <Label htmlFor="breed-name">
+                      Breed Name
+                    </Label>
                     <Input
                       id="breed-name"
                       value={breedName}
-                      onChange={(e) => setBreedName(e.target.value)}
+                      onChange={(e) =>
+                        setBreedName(e.target.value)
+                      }
                       placeholder="e.g. Golden Retriever, Siamese..."
-                      className={breedError ? "border-red-300 bg-red-50" : ""}
+                      className={
+                        breedError
+                          ? "border-red-300 bg-red-50"
+                          : ""
+                      }
                     />
                     {breedError && (
-                      <p className="text-xs text-red-500">{breedError}</p>
+                      <p className="text-xs text-red-500">
+                        {breedError}
+                      </p>
                     )}
                   </div>
 
@@ -502,7 +736,9 @@ const PetTypesBreedsPage = () => {
                       className="bg-indigo-600 hover:bg-indigo-700"
                       disabled={isCreatingBreed}
                     >
-                      {isCreatingBreed ? "Saving..." : "Confirm"}
+                      {isCreatingBreed
+                        ? "Saving..."
+                        : "Confirm"}
                     </Button>
                     <Button
                       variant="outline"
@@ -524,7 +760,9 @@ const PetTypesBreedsPage = () => {
                 <Input
                   placeholder="Search breeds..."
                   value={breedSearch}
-                  onChange={(e) => setBreedSearch(e.target.value)}
+                  onChange={(e) =>
+                    setBreedSearch(e.target.value)
+                  }
                 />
               </div>
 
@@ -556,15 +794,32 @@ const PetTypesBreedsPage = () => {
                         </div>
                       </div>
 
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-red-500 hover:bg-red-50"
-                        onClick={() => handleDeleteBreed(breed)}
-                        disabled={isDeletingBreed}
-                      >
-                        <Trash2 className="w-5 h-5" />
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        {/* Edit breed */}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-gray-500 hover:bg-gray-50"
+                          onClick={() =>
+                            openEditBreedDialog(breed)
+                          }
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+
+                        {/* Delete breed */}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-red-500 hover:bg-red-50"
+                          onClick={() =>
+                            handleDeleteBreed(breed)
+                          }
+                          disabled={isDeletingBreed}
+                        >
+                          <Trash2 className="w-5 h-5" />
+                        </Button>
+                      </div>
                     </Card>
                   ))}
                 </div>
@@ -574,11 +829,147 @@ const PetTypesBreedsPage = () => {
         </div>
       </div>
 
-      {/* 🧨 Delete dialog مشترك للـ type والـ breed */}
+      {/* Dialog تعديل النوع */}
+      <Dialog
+        open={isEditTypeDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setIsEditTypeDialogOpen(false);
+            setTypeBeingEdited(null);
+            setEditTypeName("");
+            setEditTypeError("");
+          } else {
+            setIsEditTypeDialogOpen(true);
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              Edit Pet Type
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <Label htmlFor="edit-type-name">
+              Type Name
+            </Label>
+            <Input
+              id="edit-type-name"
+              value={editTypeName}
+              onChange={(e) =>
+                setEditTypeName(e.target.value)
+              }
+              placeholder="Type name"
+              className={
+                editTypeError
+                  ? "border-red-300 bg-red-50"
+                  : ""
+              }
+            />
+            {editTypeError && (
+              <p className="text-xs text-red-500">
+                {editTypeError}
+              </p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              onClick={handleUpdateType}
+              className="bg-indigo-600 hover:bg-indigo-700"
+              disabled={isUpdatingType}
+            >
+              {isUpdatingType ? "Saving..." : "Save"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsEditTypeDialogOpen(false);
+                setTypeBeingEdited(null);
+                setEditTypeName("");
+                setEditTypeError("");
+              }}
+            >
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog تعديل السلالة */}
+      <Dialog
+        open={isEditBreedDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setIsEditBreedDialogOpen(false);
+            setBreedBeingEdited(null);
+            setEditBreedName("");
+            setEditBreedError("");
+          } else {
+            setIsEditBreedDialogOpen(true);
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              Edit Breed
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <Label htmlFor="edit-breed-name">
+              Breed Name
+            </Label>
+            <Input
+              id="edit-breed-name"
+              value={editBreedName}
+              onChange={(e) =>
+                setEditBreedName(e.target.value)
+              }
+              placeholder="Breed name"
+              className={
+                editBreedError
+                  ? "border-red-300 bg-red-50"
+                  : ""
+              }
+            />
+            {editBreedError && (
+              <p className="text-xs text-red-500">
+                {editBreedError}
+              </p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              onClick={handleUpdateBreed}
+              className="bg-indigo-600 hover:bg-indigo-700"
+              disabled={isUpdatingBreed}
+            >
+              {isUpdatingBreed ? "Saving..." : "Save"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsEditBreedDialogOpen(false);
+                setBreedBeingEdited(null);
+                setEditBreedName("");
+                setEditBreedError("");
+              }}
+            >
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete dialog مشترك للـ type والـ breed */}
       <ConfirmDeleteDialog
         open={isDeleteDialogOpen}
         onOpenChange={(open) => {
-          if (!open && !(isDeletingType || isDeletingBreed)) {
+          if (!open && !isDeleting) {
             closeDeleteDialog();
           } else {
             setIsDeleteDialogOpen(open);
@@ -591,7 +982,7 @@ const PetTypesBreedsPage = () => {
             ? "This action cannot be undone. This will permanently delete the type from the system."
             : "This action cannot be undone. This will permanently delete the breed from the system."
         }
-        isLoading={isDeletingType || isDeletingBreed}
+        isLoading={isDeleting}
         onConfirm={handleConfirmDelete}
       />
     </div>

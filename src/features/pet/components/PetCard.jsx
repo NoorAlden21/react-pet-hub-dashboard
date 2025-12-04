@@ -1,4 +1,3 @@
-// src/components/pets/PetCard.jsx
 import React from "react";
 import { Eye, Edit3, Heart } from "lucide-react";
 import { defaultPetImages } from "../../lib/mockData";

@@ -1,6 +1,6 @@
 // src/features/petBreed/petBreedApiSlice.js
 
-import { apiSlice } from "../../App/apiSlice";
+import { apiSlice } from "../../app/apiSlice";
 
 export const petBreedApiSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({

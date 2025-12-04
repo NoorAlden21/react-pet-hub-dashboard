@@ -19,6 +19,6 @@ export const apiSlice = createApi({
       return headers;
     },
   }),
-  tagTypes: ["PetType", "Pet", "User", "PetBreed"],
+  tagTypes: ["PetType", "Pet", "User", "PetBreed", "Product"],
   endpoints: () => ({}), // مهم تكون فاضية، الباقي بالـ injectEndpoints
 });
